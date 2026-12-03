@@ -26,6 +26,24 @@ Was der Einkauf dafür bestellt, steht im Dokument „Google Cloud G4: Bestellun
    ```
    Nur dein Laptop erreicht vLLM (8000) und die Status-Seite (8001). Ändert sich die IP: `gcloud compute firewall-rules update swarmllm-bench --source-ranges=<neue-IP>/32`.
 
+**Dasselbe per Befehl** – zum Weitergeben an einen Admin, in der Cloud Shell (Werte vorher einsetzen):
+```bash
+PROJEKT=swarmllm-benchmark-<zahl>; KONTO=<rechnungskonto-id>; NUTZER=<mail>; LAPTOP_IP=<ip>
+gcloud projects create $PROJEKT --name="SwarmLLM Benchmark"
+gcloud billing projects link $PROJEKT --billing-account=$KONTO     # KONTO: gcloud billing accounts list
+gcloud config set project $PROJEKT
+gcloud services enable compute.googleapis.com billingbudgets.googleapis.com
+gcloud billing budgets create --billing-account=$KONTO --display-name=swarmllm \
+  --budget-amount=500 --filter-projects=projects/$PROJEKT \
+  --threshold-rule=percent=0.5 --threshold-rule=percent=0.9 --threshold-rule=percent=1.0
+gcloud projects add-iam-policy-binding $PROJEKT --member=user:$NUTZER --role=roles/editor
+gcloud compute firewall-rules create swarmllm-bench \
+  --allow=tcp:8000,tcp:8001 --source-ranges=$LAPTOP_IP/32 --target-tags=swarmllm
+gcloud compute regions describe europe-west4 --flatten=quotas \
+  --format="table(quotas.metric,quotas.limit,quotas.usage)" | grep -i RTX   # Kontingent prüfen
+```
+Der Budgetbetrag gilt in der Währung des Rechnungskontos. Das GPU-Kontingent beantragt man in der Konsole wie in Schritt 3 oben. *Bearbeiter* (`roles/editor`) gilt nur in diesem Projekt und reicht für VMs, Firewall und SSH. Verhindert eine Organisationsrichtlinie das Standardnetz `default`, braucht es ein eigenes Netz und `--network=<netz>` bei Firewall und VM.
+
 **Region:** `europe-west4` (Niederlande) ist im Spot-Preis die günstigste EU-Region mit G4 und hat drei Zonen dafür (`-a`, `-b`, `-c`). Ausweichen: `europe-north1` (Finnland), `europe-west10` (Berlin, nur Zone `-b`). Das Kontingent gilt je Region.
 
 ## 2. VM anlegen [Web] – ab hier kostet es
