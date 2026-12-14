@@ -45,7 +45,8 @@ Die CI erzwingt, dass `MODEL_ID` nie ohne vollen 40-stelligen `MODEL_REVISION` i
 | `SERVE_ARGS` | vLLM-Argumente, durch Leerzeichen getrennt, **ohne JSON** |
 | `SPEC_CONFIG` | JSON für `--speculative-config` (MTP); leer = aus |
 | `SERVE_ENV` | Umgebungsvariablen `NAME=WERT`, durch Leerzeichen getrennt |
-| `KV_CPU_OFFLOAD_GB` | Prefix-/KV-Cache zusätzlich im RAM (`--kv-offloading-size`); leer = aus. Flag-Name in Phase 4 gegen das gepinnte Image prüfen |
+| `KV_CPU_OFFLOAD_GB` | KV-Cache zusätzlich im RAM, GiB über alle Karten (`--kv-offloading-backend native --kv-offloading-size`); leer oder 0 = aus. Vergleichslauf ohne: `--ohne-kv-offload` beim Start |
+| `ASYNC_SCHEDULING` | `1` (Standard) = `--async-scheduling`, `0` = aus |
 | `VISION`, `DENKSTUFEN`, `SLO_*` | für die Testsuite (siehe `bench/README.md`) |
 | `GPU_ANZAHL`, `DISK_GB`, `HOST_RAM_MIN_GB`, `HOST_CPU_MUSTER`, `P2P_PFLICHT` | Anforderungen an den Host; der Pod-Check prüft sie |
 

@@ -14,7 +14,19 @@ bricht `alle` ab, bevor die teuren Blöcke GPU-Zeit verbrauchen.
 
 from __future__ import annotations
 
-from bench.bloecke import abap, agent, bilder, decode, integration, lastmix, nadel, prefill, rechnen, waechter
+from bench.bloecke import (
+    abap,
+    agent,
+    bilder,
+    decode,
+    integration,
+    lastmix,
+    nadel,
+    prefill,
+    rechnen,
+    waechter,
+    wiederkehr,
+)
 
 BLOECKE = {
     "integration": integration,
@@ -25,6 +37,7 @@ BLOECKE = {
     "agent": agent,
     "bilder": bilder,
     "lastmix": lastmix,
+    "wiederkehr": wiederkehr,
     "rechnen": rechnen,
     "abap": abap,
 }

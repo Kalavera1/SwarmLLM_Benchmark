@@ -177,7 +177,7 @@ python3 -m bench run alle --profil qwen38-27b      # Stufe "schnell", ca. 45–6
 
 **Was passiert:**
 - zuerst `integration` und `waechter`: Liefert das Modell Unsinn, bricht der Lauf ab, bevor teure Blöcke Zeit kosten
-- dann Prefill (bis 500k), Decode, Nadeltest, Agent, Bilder, Lastmix (bis 30 Nutzer), Rechnen, ABAP
+- dann Prefill (bis 500k), Decode, Nadeltest, Agent, Bilder, Lastmix (bis 30 Nutzer), Wiederkehr, Rechnen, ABAP
 - pro Block ein Ergebnis mit Metadaten und Kosten unter `results/<profil>/`
 
 Weitere Varianten:
@@ -186,6 +186,18 @@ Weitere Varianten:
 python3 -m bench run alle --profil qwen38-27b --stufe voll     # nur wenn "schnell" gut aussah, 2–3 Std.
 python3 -m bench run prefill nadel --profil qwen38-27b         # einzelne Blöcke nachmessen
 ```
+
+### Vergleich mit und ohne KV-Offloading
+
+Die Profile halten den KV-Cache zusätzlich im Arbeitsspeicher (`KV_CPU_OFFLOAD_GB`, mit Async-Scheduling). Ob das bei euch etwas bringt, zeigt ein zweiter Lauf ohne:
+
+1. **[Server]** vLLM neu starten, Offloading aus: `server/lokal-starten.sh <profil> stopp`, dann `server/lokal-starten.sh <profil> --ohne-kv-offload` (Vast.ai: `server/im-container-starten.sh <profil> --ohne-kv-offload`; RunPod: `rp.py up <profil> --ohne-kv-offload`)
+2. **[Laptop]** dieselben Blöcke mit Variante messen:
+   ```bash
+   python3 -m bench run lastmix wiederkehr --profil <profil> --variante ohne-kv-offload
+   ```
+
+Die Ergebnisse landen in `results/<profil>+ohne-kv-offload/` und stehen in der Auswertung als eigene Spalte neben dem Profil. Der Block `wiederkehr` misst genau den Fall, für den Offloading da ist: Eine lange Sitzung wird von anderem Verkehr aus dem Grafikspeicher verdrängt und kommt dann zurück. Am Anfang jedes Laufs zeigt die Testsuite, was der Server über seinen KV-Cache meldet.
 
 Danach den Server abbauen – wie in der Anleitung deines Anbieters.
 

@@ -236,7 +236,9 @@ def befehl_up(args) -> int:
         "SERVE_ARGS": profil.get("SERVE_ARGS"),
         "SERVE_ENV": profil.get("SERVE_ENV"),
         "SPEC_CONFIG": profil.get("SPEC_CONFIG"),
-        "KV_CPU_OFFLOAD_GB": profil.get("KV_CPU_OFFLOAD_GB"),
+        # Vergleichslauf --ohne-kv-offload: "0" schaltet das Offloading aus
+        "KV_CPU_OFFLOAD_GB": "0" if getattr(args, "ohne_kv_offload", False) else profil.get("KV_CPU_OFFLOAD_GB"),
+        "ASYNC_SCHEDULING": profil.get("ASYNC_SCHEDULING", "1"),
         "P2P_PFLICHT": profil.get("P2P_PFLICHT", "1"),
         "START_SKRIPT_B64": base64.b64encode(START_SKRIPT.read_bytes()).decode(),
     }
@@ -497,6 +499,9 @@ def main() -> int:
     up.add_argument("--cloud", choices=["COMMUNITY", "SECURE"])
     up.add_argument("--trocken", action="store_true", help="nur anzeigen, nichts anlegen")
     up.add_argument("--ja", action="store_true", help="ohne Rückfrage (nur wenn du sicher bist)")
+    up.add_argument(
+        "--ohne-kv-offload", action="store_true", help="KV-Offloading aus (Vergleichslauf, --variante ohne-kv-offload)"
+    )
     up.set_defaults(func=befehl_up)
     warten = befehle.add_parser("warten")
     warten.add_argument("--intervall", type=int, default=20)

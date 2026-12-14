@@ -10,7 +10,8 @@
 # und zeigt die Adresse, die auf dem Laptop als BENCH_ZIEL_URL einzutragen ist.
 #
 # Aufruf (im Container, im Repo-Ordner):
-#   server/im-container-starten.sh <profil> [--minuten N]
+#   server/im-container-starten.sh <profil> [--minuten N] [--ohne-kv-offload]
+#     --ohne-kv-offload  KV-Offloading aus (Vergleichslauf, messen mit --variante ohne-kv-offload)
 #     --minuten N   Auto-Stopp nach N Minuten (Standard: POD_MAX_MINUTES aus
 #                   benchmark.conf, sonst 90)
 # Fortschritt: tail -f /tmp/swarmllm-start.log  oder  http://<host>:<port für 8001>/status.json
@@ -20,11 +21,26 @@ cd "$(dirname "$0")/.."
 # ---------------------------------------------------------------------------
 # Aufruf lesen: Profil, optional --minuten
 # ---------------------------------------------------------------------------
-PROFIL="${1:?Aufruf: server/im-container-starten.sh <profil> [--minuten N]}"
+PROFIL="${1:?Aufruf: server/im-container-starten.sh <profil> [--minuten N] [--ohne-kv-offload]}"
+shift
 MINUTEN_ARG=""
-if [[ "${2:-}" == "--minuten" ]]; then
-  MINUTEN_ARG="${3:?--minuten braucht eine Zahl}"
-fi
+OHNE_KV_OFFLOAD=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --minuten)
+      MINUTEN_ARG="${2:?--minuten braucht eine Zahl}"
+      shift 2
+      ;;
+    --ohne-kv-offload)
+      OHNE_KV_OFFLOAD=1
+      shift
+      ;;
+    *)
+      echo "FEHLER: unbekannte Option $1" >&2
+      exit 1
+      ;;
+  esac
+done
 DATEI="profiles/${PROFIL}/profile.env"
 [[ -f "$DATEI" ]] || { echo "FEHLER: $DATEI fehlt." >&2; exit 1; }
 
@@ -82,7 +98,12 @@ fi
 # ---------------------------------------------------------------------------
 export VLLM_API_KEY HF_TOKEN MODEL_ID MODEL_REVISION SERVED_NAME
 export SERVE_ARGS="${SERVE_ARGS:-}" SERVE_ENV="${SERVE_ENV:-}" SPEC_CONFIG="${SPEC_CONFIG:-}"
-export KV_CPU_OFFLOAD_GB="${KV_CPU_OFFLOAD_GB:-}" P2P_PFLICHT="${P2P_PFLICHT:-1}"
+if [[ -n "$OHNE_KV_OFFLOAD" ]]; then
+  KV_CPU_OFFLOAD_GB=0
+  echo "Vergleichslauf: KV-Offloading aus. Messen mit --variante ohne-kv-offload."
+fi
+export KV_CPU_OFFLOAD_GB="${KV_CPU_OFFLOAD_GB:-}" ASYNC_SCHEDULING="${ASYNC_SCHEDULING:-1}"
+export P2P_PFLICHT="${P2P_PFLICHT:-1}"
 export MODELL_ORDNER="${MODELL_ORDNER:-/workspace/modelle}"
 
 nohup bash server/start-im-container.sh >/tmp/swarmllm-start.log 2>&1 &

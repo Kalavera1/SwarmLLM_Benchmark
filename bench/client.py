@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import re
 import ssl
 import time
 from dataclasses import dataclass, field
@@ -269,6 +270,27 @@ class Client:
         if status != 200:
             return {}
         return parse_prometheus(roh.decode("utf-8", errors="replace"))
+
+    def info_labels(self, name: str) -> dict[str, str]:
+        """Labels einer Info-Metrik, z. B. vllm:cache_config_info (Größe des KV-Caches,
+        Offloading). Leer, wenn der Server sie nicht anbietet."""
+        server = self.basis_url[: -len("/v1")] if self.basis_url.endswith("/v1") else self.basis_url
+        status, roh = self.anfrage("GET", server + "/metrics", timeout=30)
+        if status != 200:
+            return {}
+        return parse_labels(roh.decode("utf-8", errors="replace"), name)
+
+
+# ---------------------------------------------------------------------------
+# Labels einer Metrik lesen (erste passende Zeile)
+# Zeile wie: vllm:cache_config_info{block_size="16",num_gpu_blocks="4096"} 1.0
+# ---------------------------------------------------------------------------
+def parse_labels(text: str, name: str) -> dict[str, str]:
+    for zeile in text.splitlines():
+        if zeile.startswith(name + "{"):
+            innen = zeile[len(name) + 1 : zeile.rfind("}")]
+            return dict(re.findall(r'(\w+)="((?:[^"\\]|\\.)*)"', innen))
+    return {}
 
 
 # ---------------------------------------------------------------------------

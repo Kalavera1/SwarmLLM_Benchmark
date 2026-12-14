@@ -34,11 +34,13 @@ class Kontext:
     ziel: Ziel
     client: Client
     stufe: str = "schnell"  # "schnell" oder "voll"
+    variante: str = ""  # z. B. "ohne-kv-offload"; eigener Ergebnisordner <profil>+<variante>
     ausgabe: Callable[[str], None] = print
     _zeichen_pro_token: float | None = None
     kalibrierung: str = ""
     rohdaten: list[dict] = field(default_factory=list)
     _sperre: threading.Lock = field(default_factory=threading.Lock, repr=False)
+    _cache_config: dict | None = None
 
     @property
     def voll(self) -> bool:
@@ -46,6 +48,18 @@ class Kontext:
 
     def log(self, text: str) -> None:
         self.ausgabe(f"  {text}")
+
+    @property
+    def ordner_name(self) -> str:
+        """Ergebnisordner: Profilname, bei einer Variante <profil>+<variante>."""
+        return f"{self.profil.name}+{self.variante}" if self.variante else self.profil.name
+
+    @property
+    def server_cache_config(self) -> dict:
+        """KV-Cache-Einstellungen, wie vLLM sie meldet (einmal pro Lauf gelesen)."""
+        if self._cache_config is None:
+            self._cache_config = self.client.info_labels("vllm:cache_config_info")
+        return self._cache_config
 
     @property
     def zeichen_pro_token(self) -> float:
@@ -118,6 +132,7 @@ def metadaten(ctx: Kontext) -> dict:
         "bench_version": VERSION,
         "repo_stand": git_stand(),
         "profil": p.name,
+        "variante": ctx.variante or None,
         "stufe": ctx.stufe,
         "modell": {
             "served_name": p.served_name,
@@ -128,6 +143,10 @@ def metadaten(ctx: Kontext) -> dict:
             "image": p.get("VLLM_IMAGE") or p.get("VLLM_IMAGE_QUELLE") or "unbekannt",
             "startparameter": p.get("SERVE_ARGS"),
             "umgebung": p.get("SERVE_ENV"),
+            # Laut Profil; ob der Server es wirklich so fährt, steht in server_cache_config
+            "kv_cpu_offload_gb_profil": p.get("KV_CPU_OFFLOAD_GB") or None,
+            "async_scheduling_profil": p.get("ASYNC_SCHEDULING", "1"),
+            "server_cache_config": ctx.server_cache_config or None,
         },
         "hardware": {
             "beschreibung": p.get("HARDWARE") or "unbekannt",
@@ -173,14 +192,15 @@ def zaehler_differenz(vorher: dict[str, float], nachher: dict[str, float]) -> di
 # Speichern
 #   results/<profil>/<block>/<zeitpunkt>-<stufe>.json   Zusammenfassung (ins Repo)
 #   results/raw/<profil>/<block>/<zeitpunkt>.json        jede Anfrage (nicht im Repo)
+# Mit --variante heißt der Profilordner <profil>+<variante>.
 # ---------------------------------------------------------------------------
 def speichern(ctx: Kontext, block: str, ergebnis: dict, ordner: Path = ERGEBNIS_ORDNER) -> Path:
     stempel = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    ziel = ordner / ctx.profil.name / block / f"{stempel}-{ctx.stufe}.json"
+    ziel = ordner / ctx.ordner_name / block / f"{stempel}-{ctx.stufe}.json"
     ziel.parent.mkdir(parents=True, exist_ok=True)
     ziel.write_text(json.dumps(ergebnis, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if ctx.rohdaten:
-        roh = ordner / "raw" / ctx.profil.name / block / f"{stempel}.json"
+        roh = ordner / "raw" / ctx.ordner_name / block / f"{stempel}.json"
         roh.parent.mkdir(parents=True, exist_ok=True)
         roh.write_text(json.dumps(ctx.rohdaten, ensure_ascii=False) + "\n", encoding="utf-8")
     return ziel

@@ -98,6 +98,7 @@ Auf Google Cloud G4 ([anleitung/google-cloud.md](../anleitung/google-cloud.md));
 - Kaltstartzeit inklusive Download gemessen
 - Auto-Stopp greift: die G4-VM wird nach `--max-run-duration` gelöscht (bei RunPod: Watchdog terminiert den Pod)
 - Testsuite in Stufe `schnell` einmal komplett durchgelaufen
+- KV-Offloading: Server meldet es beim Start (`num_gpu_blocks`, Offloading-Werte); `lastmix` und `wiederkehr` zusätzlich mit `--ohne-kv-offload` bzw. `--variante ohne-kv-offload` – zeigt, ob Offloading und Async-Scheduling auf diesem Image laufen und was sie bringen
 
 **Wichtig:** Funktioniert P2P auf dem Host nicht, wird die VM gelöscht und neu angelegt (anderer Host bzw. andere Zone). `NCCL_P2P_DISABLE=1` ist nur Notausgang, weil es Leistung kostet.
 

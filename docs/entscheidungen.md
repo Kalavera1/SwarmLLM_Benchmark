@@ -4,6 +4,29 @@ Kurz festgehalten: was entschieden wurde, warum, und wo es herkommt. Neue Eintr�
 
 ---
 
+## 2026-12-14 – KV-Cache-Offloading mit Async-Scheduling an; Block `wiederkehr`
+
+**Entscheidung:**
+- **Offloading an** in den Profilen, deren Gewichte ganz in den VRAM passen: Qwen3.8-27B 100 GiB (Data-Parallel 2; offen, ob je Kopie), Qwen3.8-Flash-Next 150 GiB (N-gram-Tabelle liegt schon im RAM), GLM-5.3-Flash 200 GiB. `HOST_RAM_MIN_GB` dort auf 256. Bei GLM-5.3 Q3 und DeepSeek V4.1 Flash erst nach dem Laden entscheiden.
+- Das Startskript setzt dafür `--kv-offloading-backend native --kv-offloading-size <GiB>` und **immer `--async-scheduling`** (abschaltbar mit `ASYNC_SCHEDULING=0`). Die tatsächlichen Argumente stehen auf der Status-Seite unter `start.json`.
+- **Vergleichslauf:** `--ohne-kv-offload` beim Start (lokal, Vast.ai, RunPod) und `--variante ohne-kv-offload` in der Testsuite; Ergebnisse unter `results/<profil>+<variante>/`.
+- **Neuer Block `wiederkehr`:** lange Sitzung, dann Flut anderer Texte über die Größe des GPU-Caches (aus `vllm:cache_config_info`), dann Rückkehr. Misst Zeit bis zum ersten Token und woher die Treffer kommen (GPU oder externer Cache).
+- Die Metadaten jedes Ergebnisses enthalten jetzt, was der Server über seinen KV-Cache meldet (`server_cache_config`), nicht nur die Profilwerte.
+
+**Warum:** Hinweis des Kollegen („vllm kv cache cpu offloading muss auf jeden Fall an, mit dem neuen async mode“). Für 4 Coding-Agenten mit wachsenden Verläufen plus Chat verdrängen sich lange Prefixe gegenseitig aus dem Grafikspeicher; aus dem RAM zurückladen ist schneller als neu einlesen. vLLMs Offloading-Connector kopiert asynchron per DMA und blockiert die Engine nicht mehr; er unterstützt inzwischen Async-Scheduling. Bisher war `KV_CPU_OFFLOAD_GB` zwar im Startskript vorgesehen, aber in keinem Profil gesetzt.
+
+**Grenzen:** Der Puffer ist fest reservierter Speicher und kommt zum übrigen RAM-Bedarf dazu. Ist er kleiner als der GPU-Cache, bringt er keine zusätzlichen Treffer. Hybrid-Modelle (Qwen3.8-Flash-Next, Qwen4, GLM-5.3) waren anfangs nicht für den Connector optimiert – deshalb messen statt annehmen. Ob die Metrik `cache_config_info` auch die Offloading-Werte nennt, zeigt der erste echte Lauf.
+
+**Quellen (abgerufen 14.12.2026):**
+- [vLLM-Blog: der neue KV-Offloading-Connector (asynchron, ab 0.11)](https://vllm.ai/blog/2026-01-08-kv-offloading-connector)
+- [vLLM: Engine-Argumente `--kv-offloading-size`, `--kv-offloading-backend`, `--async-scheduling`](https://docs.vllm.ai/en/stable/configuration/engine_args/)
+- [llm-d: vLLM natives CPU-Offloading per GPU-DMA](https://llm-d.ai/docs/dev/architecture/kv-management/kv-offloader)
+- [vLLM Issue #33702: „Offloading connector async scheduling support #27648“](https://github.com/vllm-project/vllm/issues/33702)
+- [eurokommerz: Größe, gepinnter Speicher, Hybrid-Modelle](https://eurokommerz.at/blog/kv-cache-offloading-cpu-memory-nvme/)
+- [vLLM PR #13299: Metrik `vllm:cache_config_info`](https://redirect.github.com/vllm-project/vllm/issues/13299)
+
+---
+
 ## 2026-11-18 – Google Cloud G4 ist der Hauptweg; Flex-Start statt Spot
 
 **Entscheidung:**
