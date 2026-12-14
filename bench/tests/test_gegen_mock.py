@@ -96,6 +96,24 @@ class TestGegenMock(unittest.TestCase):
                     dateien = list((Path(ordner) / "mock-test" / name).glob("*.json"))
                     self.assertEqual(len(dateien), 1)
                     json.loads(dateien[0].read_text(encoding="utf-8"))
+            # Variante: eigener Ordner <profil>+<variante>, Variante in den Metadaten
+            ctx_variante = Kontext(
+                profil=Profil(
+                    "mock-test",
+                    {"SERVED_NAME": "mock-model", "MAX_MODEL_LEN": "262144", "WIEDERKEHR_FLUT_TOKENS": "100000"},
+                ),
+                ziel=ziel,
+                client=self.client,
+                ausgabe=lambda _t: None,
+                variante="ohne-kv-offload",
+            )
+            ergebnis = fuehre_block_aus(ctx_variante, "wiederkehr", BLOECKE["wiederkehr"], ordner=Path(ordner))
+            self.assertNotIn("fehler", ergebnis)
+            self.assertEqual(ergebnis["meta"]["variante"], "ohne-kv-offload")
+            self.assertIsNotNone(ergebnis["kennzahlen"]["ttft_zurueck_s"])
+            self.assertEqual(ergebnis["flut"]["ok"], ergebnis["flut"]["anfragen"])
+            self.assertEqual(len(list((Path(ordner) / "mock-test+ohne-kv-offload" / "wiederkehr").glob("*.json"))), 1)
+
             # Key-Schutz muss beim echten Profil (KEY_PFLICHT Standard) bestehen
             integration = json.loads(next((Path(ordner) / "mock-test" / "integration").glob("*.json")).read_text())
             self.assertTrue(integration["pruefungen"]["key_schutz"]["bestanden"])

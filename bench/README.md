@@ -17,10 +17,21 @@ python3 -m bench liste                                   # alle Blöcke
 python3 -m bench run alle --profil qwen38-27b            # Stufe schnell
 python3 -m bench run prefill nadel --profil glm53-flash-fp4 --stufe voll
 python3 -m bench run integration --profil mock --ziel http://127.0.0.1:8000/v1
+python3 -m bench run lastmix wiederkehr --profil qwen38-27b --variante ohne-kv-offload   # Vergleichslauf
 python3 -m bench auswertung --speichern                  # Vergleichstabelle
 ```
 
 **Woher Ziel und Key kommen:** `--ziel` → Umgebung `BENCH_ZIEL_URL` → `runpod/.aktueller-pod.json` (von `rp.py` geschrieben) → `BENCH_ZIEL_URL` in `benchmark.conf` → `http://127.0.0.1:8000/v1`. Der Key kommt aus der Pod-Datei oder `VLLM_API_KEY` in `benchmark.conf`. Ohne Key verweigert die Suite den Start (Regel 8), außer beim Mock-Profil.
+
+**Für Aufrufer wie den Produktiv-Wrapper** (`produktiv/`) liest die Suite zusätzlich aus der Umgebung:
+
+| Variable | Wirkung |
+|---|---|
+| `VLLM_API_KEY` | Key; Vorrang vor Pod-Datei und `benchmark.conf` |
+| `BENCH_ERGEBNIS_ORDNER` | Ergebnisse dorthin statt nach `results/` |
+| `BENCH_POD_DATEI` | andere Pod-Datei; `/dev/null` blendet sie aus |
+| `BENCH_REPO_STAND` | Repo-Stand für die Metadaten, wenn `git` fehlt (Container) |
+| `BENCH_HARDWARE` | tatsächlich genutzte Karten, landet als `hardware.gemessen` in den Metadaten |
 
 **Geldschonend:** Bei `alle` laufen zuerst `integration` und `waechter`. Schlägt einer davon fehl, bricht der Lauf ab, bevor teure Blöcke GPU-Zeit kosten (`--weiter` erzwingt den Rest). Jeder Block speichert Dauer und Kosten (`kosten_usd`, aus dem Stundenpreis des Pods).
 
@@ -36,6 +47,7 @@ python3 -m bench auswertung --speichern                  # Vergleichstabelle
 | `agent` | Abnahme | Agentenschleife mit Tools (`datei_lesen`, `rechnen`) und langer Doku im Kontext | alle Aufgaben gelöst |
 | `bilder` | Abnahme | farbige Quadrate zählen; Zeit bis zum ersten Token mit 0/1/4 Bildern | ≥ 80 % richtig |
 | `lastmix` | System | 4 Coding-Agenten + Chat-Nutzer bis 30 gesamt, gegen Zielwerte | Zielwerte bei 30 Nutzern eingehalten |
+| `wiederkehr` | System | lange Sitzung (64k/128k), dann Flut anderer Texte über die Größe des GPU-Caches, dann Rückkehr der Sitzung; Treffer aus GPU- und externem Cache | reine Messung |
 | `rechnen` | Abnahme | 3 Aufgaben mit bekannter Lösung je Denkstufe, Denk-Tokens | eine Denkstufe löst alles |
 | `abap` | Abnahme | 7 Aufgaben (ALV, SQL, CDS, RAP, Fehlersuche, Modernisierung, AMDP), Kriterien + abaplint | reine Messung |
 
@@ -56,7 +68,8 @@ python3 -m bench auswertung --speichern                  # Vergleichstabelle
 | `VISION` | `1` = Block `bilder` läuft |
 | `DENKSTUFEN` | z. B. `'aus={"chat_template_kwargs":{"enable_thinking":false}};an={}'`; „aus“ wird für Tempo-Messungen genutzt |
 | `SLO_*` | Zielwerte für den Lastmix |
-| `LASTMIX_DAUER_S` | nur für Selbsttests (Mock) |
+| `LASTMIX_DAUER_S`, `WIEDERKEHR_FLUT_TOKENS` | nur für Selbsttests (Mock) |
+| `KV_CPU_OFFLOAD_GB`, `ASYNC_SCHEDULING` | landen in den Metadaten; was der Server wirklich fährt, meldet er selbst (`server_cache_config`) |
 | `KEY_PFLICHT` | `0` nur beim Mock |
 
 ## Selbsttest ohne GPU
