@@ -435,7 +435,7 @@ server_entfernen() {
 # Eckdaten des Laufs (Regel 6) als lauf-info.txt im Log-Ordner. Die
 # Testsuite speichert dieselben Angaben zusätzlich in jedem Ergebnis.
 # ---------------------------------------------------------------------------
-# shellcheck disable=SC2329  # aufgerufen aus dem EXIT-Trap
+# shellcheck disable=SC2317,SC2329  # aufgerufen aus dem EXIT-Trap
 lauf_info_schreiben() {
   [[ -n "$LOG_ORDNER" && -d "$LOG_ORDNER" ]] || return 0
   {
@@ -469,7 +469,7 @@ lauf_info_schreiben() {
 # das Volume (außer --modell-cache) und das Image, falls dieser Lauf es geladen
 # hat. Weitere Strg+C werden ignoriert, damit nichts halb liegen bleibt.
 # ---------------------------------------------------------------------------
-# shellcheck disable=SC2329  # aufgerufen als EXIT-Trap
+# shellcheck disable=SC2317,SC2329  # aufgerufen als EXIT-Trap
 aufraeumen() {
   local rc=$?
   trap '' INT TERM HUP USR1
@@ -950,7 +950,7 @@ puls_stoppen() {
 # Nur über warte_auf aufrufen: Dort läuft die Funktion in einer Hintergrund-
 # Subshell, und exec ersetzt diese durch docker. So trifft das Aufräumen (kill)
 # den docker-Prozess selbst und nicht nur die Subshell darüber.
-# shellcheck disable=SC2329  # aufgerufen über warte_auf
+# shellcheck disable=SC2317,SC2329  # aufgerufen über warte_auf
 bench_container() {
   local name=$1 netz=$2
   shift 2
