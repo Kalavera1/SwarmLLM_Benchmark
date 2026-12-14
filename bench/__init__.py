@@ -7,4 +7,4 @@ die Suite auf jedem Steuerrechner ohne Installation läuft.
 Aufruf: python3 -m bench --help
 """
 
-VERSION = "1.0"
+VERSION = "1.1"  # 1.1: Block wiederkehr, --variante, server_cache_config

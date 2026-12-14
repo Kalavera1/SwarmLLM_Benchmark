@@ -12,9 +12,52 @@
 # Erwartete Umgebungsvariablen (setzt runpod/rp.py bzw. server/lokal-starten.sh):
 #   VLLM_API_KEY      Pflicht (Regel 8); vLLM liest ihn selbst aus der Umgebung
 #   MODEL_ID, MODEL_REVISION, SERVED_NAME, SERVE_ARGS
-#   optional: SERVE_ENV, SPEC_CONFIG, HF_TOKEN, KV_CPU_OFFLOAD_GB, P2P_PFLICHT (Standard 1),
-#             MODELL_ORDNER (Standard /modelle), STATUS_PORT (Standard 8001)
+#   optional: SERVE_ENV, SPEC_CONFIG, HF_TOKEN, KV_CPU_OFFLOAD_GB, ASYNC_SCHEDULING (Standard 1),
+#             P2P_PFLICHT (Standard 1), MODELL_ORDNER (Standard /modelle), STATUS_PORT (Standard 8001)
 set -uo pipefail
+
+# ---------------------------------------------------------------------------
+# Argumente für "vllm serve" aus den Profilwerten bauen (Ergebnis: Array ARGUMENTE)
+#   SERVE_ARGS         einfache Argumente, durch Leerzeichen getrennt (ohne JSON)
+#   SPEC_CONFIG        JSON für --speculative-config, eigene Variable, damit keine
+#                      Anführungszeichen verschachtelt werden müssen
+#   KV_CPU_OFFLOAD_GB  KV-Cache-Offloading in den Arbeitsspeicher, GiB über alle
+#                      Karten zusammen; leer oder 0 = aus. Backend "native": vLLMs
+#                      eigener Connector, der im Hintergrund per DMA kopiert.
+#   ASYNC_SCHEDULING   1 (Standard) = --async-scheduling: Der Scheduler plant den
+#                      nächsten Schritt, während die GPU noch rechnet. 0 = aus.
+# Steht vor allem anderen, damit die Unit-Tests nur diese Funktion laden können.
+# ---------------------------------------------------------------------------
+vllm_argumente() {
+  ARGUMENTE=()
+  read -ra ARGUMENTE <<<"${SERVE_ARGS:-}"
+  if [[ -n "${SPEC_CONFIG:-}" ]]; then
+    ARGUMENTE+=(--speculative-config "$SPEC_CONFIG")
+  fi
+  local kv="${KV_CPU_OFFLOAD_GB:-}"
+  if [[ -n "$kv" && ! "$kv" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+    echo "KV_CPU_OFFLOAD_GB ist keine Zahl: '$kv'" >&2
+    return 1
+  fi
+  if [[ -n "$kv" && ! "$kv" =~ ^0+([.]0+)?$ ]]; then
+    ARGUMENTE+=(--kv-offloading-backend native --kv-offloading-size "$kv")
+  fi
+  case "${ASYNC_SCHEDULING:-1}" in
+    1) ARGUMENTE+=(--async-scheduling) ;;
+    0) ARGUMENTE+=(--no-async-scheduling) ;;
+    *)
+      echo "ASYNC_SCHEDULING muss 0 oder 1 sein: '${ASYNC_SCHEDULING}'" >&2
+      return 1
+      ;;
+  esac
+}
+
+# Nur für die Unit-Tests: mit NUR_FUNKTIONEN=1 geladen, endet das Skript hier.
+# (Nur beim Einlesen mit "source" sinnvoll; dort beendet return das Einlesen.)
+if [[ "${NUR_FUNKTIONEN:-0}" == "1" ]]; then
+  # shellcheck disable=SC2317  # exit greift, falls das Skript direkt gestartet wurde
+  return 0 2>/dev/null || exit 0
+fi
 
 STATUS_ORDNER=/tmp/status
 STATUS_PORT="${STATUS_PORT:-8001}"
@@ -154,20 +197,18 @@ fi
 
 # ---------------------------------------------------------------------------
 # Schritt 4: vLLM starten
-#   SERVE_ARGS    einfache Argumente, durch Leerzeichen getrennt (ohne JSON)
-#   SPEC_CONFIG   JSON für --speculative-config, eigene Variable, damit keine
-#                 Anführungszeichen verschachtelt werden müssen
-#   SERVE_ENV     Umgebungsvariablen NAME=WERT, durch Leerzeichen getrennt
+#   Argumente aus vllm_argumente (oben); SERVE_ENV = Umgebungsvariablen NAME=WERT,
+#   durch Leerzeichen getrennt.
 # Den Key liest vLLM aus VLLM_API_KEY – nicht als Argument, sonst stünde er im Log.
+# start.json auf der Status-Seite zeigt die tatsächlichen Argumente (ohne Secrets).
 # ---------------------------------------------------------------------------
-read -ra ARGUMENTE <<<"${SERVE_ARGS:-}"
-if [[ -n "${SPEC_CONFIG:-}" ]]; then
-  ARGUMENTE+=(--speculative-config "$SPEC_CONFIG")
-fi
-if [[ -n "${KV_CPU_OFFLOAD_GB:-}" ]]; then
-  # KV-Cache zusätzlich im Arbeitsspeicher halten (Prefix-Cache auf der CPU)
-  ARGUMENTE+=(--kv-offloading-size "$KV_CPU_OFFLOAD_GB")
-fi
+vllm_argumente || fehler_und_warten "Profilwerte für vLLM ungültig (siehe Log)"
+python3 - "${ARGUMENTE[@]}" <<'PY'
+import json, os, sys
+json.dump({"argumente": sys.argv[1:], "kv_cpu_offload_gb": os.environ.get("KV_CPU_OFFLOAD_GB") or None,
+           "async_scheduling": os.environ.get("ASYNC_SCHEDULING", "1")},
+          open("/tmp/status/start.json", "w"), indent=2)
+PY
 export VLLM_ENGINE_READY_TIMEOUT_S="${VLLM_ENGINE_READY_TIMEOUT_S:-3600}" # Erfahrung B300
 read -ra UMGEBUNG <<<"${SERVE_ENV:-}"
 for paar in "${UMGEBUNG[@]}"; do

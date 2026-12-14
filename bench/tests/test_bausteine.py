@@ -17,9 +17,9 @@ from pathlib import Path
 
 from bench import bilder, statistik, texte, waechter, zahlen
 from bench.ablauf import zaehler_differenz
-from bench.bloecke import abap, agent
+from bench.bloecke import abap, agent, wiederkehr
 from bench.bloecke.bilder import zahl_aus_antwort
-from bench.client import parse_prometheus
+from bench.client import parse_labels, parse_prometheus
 from bench.konfig import Profil, lies_env_datei
 
 
@@ -192,6 +192,51 @@ class TestMetriken(unittest.TestCase):
         self.assertEqual(diff["abgeleitet"]["prefix_cache_trefferquote"], 0.4)
         self.assertEqual(diff["abgeleitet"]["spec_decode_akzeptanz"], 0.75)
         self.assertEqual(zaehler_differenz({}, nachher), {})
+
+    def test_labels_einer_info_metrik(self):
+        text = (
+            'vllm:cache_config_info{block_size="16",num_gpu_blocks="4096",kv_offloading_size="150.0"} 1.0\n'
+            'vllm:cache_config_info{block_size="16",num_gpu_blocks="9"} 1.0\n'
+        )
+        labels = parse_labels(text, "vllm:cache_config_info")
+        self.assertEqual(labels, {"block_size": "16", "num_gpu_blocks": "4096", "kv_offloading_size": "150.0"})
+        self.assertEqual(parse_labels(text, "vllm:fehlt"), {})
+
+
+# ---------------------------------------------------------------------------
+# Block wiederkehr: Flutmenge aus Cache-Größe und Kopien
+# ---------------------------------------------------------------------------
+class TestWiederkehr(unittest.TestCase):
+    class Ctx:
+        def __init__(self, cache: dict, serve_args: str = "", stufe: str = "schnell", **profil):
+            self.server_cache_config = cache
+            self.stufe = stufe
+            self.profil = Profil("p", {"SERVE_ARGS": serve_args, **profil})
+
+    def test_kapazitaet_aus_server(self):
+        ctx = self.Ctx({"num_gpu_blocks": "1000", "block_size": "16"})
+        self.assertEqual(wiederkehr.gpu_cache_tokens(ctx), 16_000)
+        self.assertEqual(wiederkehr.flut_menge(ctx, 16_000), 24_000)
+        self.assertIsNone(wiederkehr.gpu_cache_tokens(self.Ctx({})))
+
+    def test_data_parallel_verdoppelt_die_flut(self):
+        ctx = self.Ctx({}, serve_args="--data-parallel-size 2 --max-model-len 262144")
+        self.assertEqual(wiederkehr.kopien(ctx), 2)
+        self.assertEqual(wiederkehr.flut_menge(ctx, 100_000), 300_000)
+
+    def test_grenzen_und_vorgabe(self):
+        self.assertEqual(wiederkehr.flut_menge(self.Ctx({}), None), wiederkehr.FLUT_STANDARD["schnell"])
+        riesig = wiederkehr.flut_menge(self.Ctx({}), 10**9)
+        self.assertEqual(riesig, wiederkehr.FLUT_HOECHSTENS["schnell"])
+        self.assertEqual(wiederkehr.flut_menge(self.Ctx({}, WIEDERKEHR_FLUT_TOKENS="5000"), 10**9), 5000)
+
+    def test_treffer_quellen(self):
+        vorher = {"vllm:prefix_cache_hits_total": 100.0, "vllm:external_prefix_cache_hits_total": 0.0}
+        nachher = {"vllm:prefix_cache_hits_total": 116.0, "vllm:external_prefix_cache_hits_total": 64000.0}
+        quellen = wiederkehr.treffer(vorher, nachher)
+        self.assertEqual(quellen["gpu_treffer_tokens"], 16)
+        self.assertEqual(quellen["extern_treffer_tokens"], 64000)
+        self.assertIsNone(quellen["gpu_abfragen_tokens"])
 
 
 # ---------------------------------------------------------------------------

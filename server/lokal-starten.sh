@@ -4,8 +4,9 @@
 # Messungen vergleichbar sind.
 #
 # Aufruf (auf dem GPU-Server, im Repo-Ordner):
-#   server/lokal-starten.sh <profil>          starten (VLLM_API_KEY aus benchmark.conf)
-#   server/lokal-starten.sh <profil> stopp    Container beenden und entfernen
+#   server/lokal-starten.sh <profil>                   starten (VLLM_API_KEY aus benchmark.conf)
+#   server/lokal-starten.sh <profil> --ohne-kv-offload  starten, KV-Offloading aus (Vergleichslauf)
+#   server/lokal-starten.sh <profil> stopp             Container beenden und entfernen
 #
 # Danach auf dem Rechner, der misst:
 #   BENCH_ZIEL_URL=http://<server>:8000/v1 python3 -m bench run alle --profil <profil>
@@ -15,6 +16,13 @@ cd "$(dirname "$0")/.."
 
 PROFIL="${1:?Aufruf: server/lokal-starten.sh <profil> [stopp]}"
 AKTION="${2:-start}"
+case "$AKTION" in
+  start | stopp | --ohne-kv-offload) ;;
+  *)
+    echo "FEHLER: unbekannte Aktion '$AKTION' (start, stopp oder --ohne-kv-offload)." >&2
+    exit 1
+    ;;
+esac
 NAME="swarmllm-${PROFIL}"
 DATEI="profiles/${PROFIL}/profile.env"
 [[ -f "$DATEI" ]] || { echo "FEHLER: $DATEI fehlt." >&2; exit 1; }
@@ -32,6 +40,11 @@ fi
 # ---------------------------------------------------------------------------
 # shellcheck disable=SC1090
 source "$DATEI"
+# Vergleichslauf: KV-Offloading aus, sonst alles wie im Profil
+if [[ "$AKTION" == "--ohne-kv-offload" ]]; then
+  KV_CPU_OFFLOAD_GB=0
+  echo "Vergleichslauf: KV-Offloading aus. Messen mit --variante ohne-kv-offload."
+fi
 # Eigene Werte: benchmark.conf, sonst .env (ältere Stände). Nur die Werte lesen,
 # die hier gebraucht werden – kein blindes source der Datei.
 KONF=benchmark.conf
@@ -66,7 +79,8 @@ docker run -d --name "$NAME" --gpus all --ipc host --shm-size 32g --ulimit memlo
   -e VLLM_API_KEY="$VLLM_API_KEY" -e HF_TOKEN="${HF_TOKEN:-}" \
   -e MODEL_ID="$MODEL_ID" -e MODEL_REVISION="$MODEL_REVISION" -e SERVED_NAME="$SERVED_NAME" \
   -e SERVE_ARGS="${SERVE_ARGS:-}" -e SERVE_ENV="${SERVE_ENV:-}" -e SPEC_CONFIG="${SPEC_CONFIG:-}" \
-  -e KV_CPU_OFFLOAD_GB="${KV_CPU_OFFLOAD_GB:-}" -e P2P_PFLICHT="${P2P_PFLICHT:-1}" \
+  -e KV_CPU_OFFLOAD_GB="${KV_CPU_OFFLOAD_GB:-}" -e ASYNC_SCHEDULING="${ASYNC_SCHEDULING:-1}" \
+  -e P2P_PFLICHT="${P2P_PFLICHT:-1}" \
   --entrypoint /bin/bash "$VLLM_IMAGE" /start.sh
 
 echo "Gestartet: $NAME. Fortschritt: docker logs -f $NAME  oder  http://<server>:8001/status.json"

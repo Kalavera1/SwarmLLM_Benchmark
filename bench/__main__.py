@@ -10,6 +10,7 @@ Beispiele:
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 
 from bench import auswertung
@@ -46,9 +47,22 @@ def befehl_run(args) -> int:
         )
         return 2
 
-    ctx = Kontext(profil=profil, ziel=ziel, client=Client(ziel.basis_url, ziel.api_key, ziel.modell), stufe=args.stufe)
+    if args.variante and not re.fullmatch(r"[a-z0-9][a-z0-9-]*", args.variante):
+        print("FEHLER: --variante nur aus Kleinbuchstaben, Ziffern und '-'.", file=sys.stderr)
+        return 2
+
+    client = Client(ziel.basis_url, ziel.api_key, ziel.modell)
+    ctx = Kontext(profil=profil, ziel=ziel, client=client, stufe=args.stufe, variante=args.variante or "")
     kosten = f", {ziel.kosten_pro_stunde:.2f} $/h" if ziel.kosten_pro_stunde else ""
-    print(f"Profil {profil.name}, Modell {ziel.modell}, Ziel {ziel.basis_url}, Stufe {args.stufe}{kosten}")
+    variante = f", Variante {args.variante}" if args.variante else ""
+    print(f"Profil {profil.name}, Modell {ziel.modell}, Ziel {ziel.basis_url}, Stufe {args.stufe}{kosten}{variante}")
+
+    # Was der Server über seinen KV-Cache meldet – zur Kontrolle, ob Offloading an ist
+    cache = ctx.server_cache_config
+    if cache:
+        offload = {k: v for k, v in cache.items() if "offload" in k}
+        bloecke, groesse = cache.get("num_gpu_blocks", "?"), cache.get("block_size", "?")
+        print(f"Server: {bloecke} GPU-Blöcke à {groesse} Tokens; Offloading: {offload or 'nicht gemeldet'}")
 
     fehlgeschlagen = []
     for name in namen:
@@ -92,6 +106,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--ziel", help="Basis-URL mit /v1, überschreibt Profil und Pod-Datei")
     run.add_argument("--ueber-gateway", action="store_true", help="über LiteLLM statt direkt an vLLM")
     run.add_argument("--weiter", action="store_true", help="bei 'alle' auch nach fehlgeschlagenem Wächter weitermachen")
+    run.add_argument("--variante", help="Name für einen Vergleichslauf, z. B. ohne-kv-offload; eigener Ergebnisordner")
     run.set_defaults(func=befehl_run)
 
     aus = befehle.add_parser("auswertung", help="Vergleichstabelle der letzten Ergebnisse")

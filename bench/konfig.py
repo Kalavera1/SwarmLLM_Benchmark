@@ -20,7 +20,9 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 REPO = Path(__file__).resolve().parent.parent
 PROFILE_ORDNER = REPO / "profiles"
-ERGEBNIS_ORDNER = REPO / "results"
+# Ergebnisordner: Standard results/ im Repo; der Wrapper für die Produktivmaschine
+# (produktiv/) lenkt ihn per BENCH_ERGEBNIS_ORDNER in seinen Log-Ordner.
+ERGEBNIS_ORDNER = Path(os.environ.get("BENCH_ERGEBNIS_ORDNER") or REPO / "results")
 POD_DATEI = REPO / "runpod" / ".aktueller-pod.json"
 ENV_DATEI = REPO / ".env"
 KONF_DATEI = REPO / "benchmark.conf"
@@ -180,6 +182,7 @@ def ziel_aufloesen(profil: Profil, ziel_url: str | None = None, ueber_gateway: b
         modell = profil.get("LITELLM_NAME") or profil.served_name
     else:
         url = ziel_url or os.environ.get("BENCH_ZIEL_URL") or pod.get("url") or wert("BENCH_ZIEL_URL", STANDARD_ZIEL)
-        key = pod.get("api_key") or wert("VLLM_API_KEY")
+        # Reihenfolge wie oben: Umgebung vor Pod-Datei vor benchmark.conf
+        key = os.environ.get("VLLM_API_KEY") or pod.get("api_key") or env.get("VLLM_API_KEY", "")
         modell = profil.served_name
     return Ziel(basis_url=url.rstrip("/"), api_key=key, modell=modell, ueber_gateway=ueber_gateway, pod=pod)
