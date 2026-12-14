@@ -11,6 +11,7 @@ Wörterbuch zurück. Der Ablauf ergänzt drumherum:
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import threading
 import time
@@ -116,6 +117,10 @@ def aufwaermen(ctx: Kontext) -> None:
 # Metadaten nach Regel 6
 # ---------------------------------------------------------------------------
 def git_stand() -> str:
+    """Kurzer Commit-Hash des Repos. Läuft die Suite in einem Container ohne git
+    (Produktiv-Wrapper), gibt der Aufrufer den Stand per BENCH_REPO_STAND mit."""
+    if os.environ.get("BENCH_REPO_STAND"):
+        return os.environ["BENCH_REPO_STAND"]
     try:
         return subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"], cwd=REPO, capture_output=True, text=True, check=True
@@ -150,6 +155,8 @@ def metadaten(ctx: Kontext) -> dict:
         },
         "hardware": {
             "beschreibung": p.get("HARDWARE") or "unbekannt",
+            # Tatsächlich genutzte Karten, wenn der Aufrufer sie kennt (Produktiv-Wrapper)
+            "gemessen": os.environ.get("BENCH_HARDWARE") or None,
             "pod_id": pod.get("pod_id"),
             "gpu": pod.get("gpu"),
             "cloud": pod.get("cloud"),

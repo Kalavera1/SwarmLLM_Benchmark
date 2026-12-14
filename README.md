@@ -137,6 +137,7 @@ Quellen und Begründung: [Entscheidungslog](docs/entscheidungen.md).
 ├── bench/              Testsuite (V-Modell), blockweise startbar (Anleitung: bench/README.md)
 ├── runpod/             RunPod automatisch: Pod anlegen, prüfen, löschen (technische Referenz: runpod/README.md)
 ├── server/             Startskript im Container (alle Wege); Start per docker run oder direkt im Container; Watchdog für Vast.ai
+├── produktiv/          Lauf auf einer Maschine im Betrieb: eigener Stack, räumt selbst auf, nur Logs bleiben (Anleitung: produktiv/README.md)
 ├── profiles/           ein Ordner pro Modell; pin.py, neu.py (neues Modell), wache.py + beobachten.txt (Modell-Wache)
 ├── results/            Messergebnisse (JSON + Zusammenfassung), Messreihe v1
 └── archiv/             frühere Testläufe, unverändert, mit Steckbrief (Messreihe v0)

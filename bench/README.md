@@ -23,6 +23,16 @@ python3 -m bench auswertung --speichern                  # Vergleichstabelle
 
 **Woher Ziel und Key kommen:** `--ziel` → Umgebung `BENCH_ZIEL_URL` → `runpod/.aktueller-pod.json` (von `rp.py` geschrieben) → `BENCH_ZIEL_URL` in `benchmark.conf` → `http://127.0.0.1:8000/v1`. Der Key kommt aus der Pod-Datei oder `VLLM_API_KEY` in `benchmark.conf`. Ohne Key verweigert die Suite den Start (Regel 8), außer beim Mock-Profil.
 
+**Für Aufrufer wie den Produktiv-Wrapper** (`produktiv/`) liest die Suite zusätzlich aus der Umgebung:
+
+| Variable | Wirkung |
+|---|---|
+| `VLLM_API_KEY` | Key; Vorrang vor Pod-Datei und `benchmark.conf` |
+| `BENCH_ERGEBNIS_ORDNER` | Ergebnisse dorthin statt nach `results/` |
+| `BENCH_POD_DATEI` | andere Pod-Datei; `/dev/null` blendet sie aus |
+| `BENCH_REPO_STAND` | Repo-Stand für die Metadaten, wenn `git` fehlt (Container) |
+| `BENCH_HARDWARE` | tatsächlich genutzte Karten, landet als `hardware.gemessen` in den Metadaten |
+
 **Geldschonend:** Bei `alle` laufen zuerst `integration` und `waechter`. Schlägt einer davon fehl, bricht der Lauf ab, bevor teure Blöcke GPU-Zeit kosten (`--weiter` erzwingt den Rest). Jeder Block speichert Dauer und Kosten (`kosten_usd`, aus dem Stundenpreis des Pods).
 
 ## Blöcke

@@ -44,11 +44,13 @@ Zwei Hauptwerkzeuge, beide startest du auf dem **[Laptop]**:
 | `server/lokal-starten.sh` | startet den Container mit dem Startskript per `docker run` | auf dem [Server], bei Google Cloud und eigenem Server |
 | `server/im-container-starten.sh` | startet das Startskript direkt im schon laufenden Container und auf Vast.ai den Watchdog | auf dem [Server], bei Vast.ai |
 | `server/vast-watchdog.sh` | Auto-Stopp auf Vast.ai: Die Instanz löscht sich nach Ablauf selbst; anzeigen oder verlängern | auf dem [Server], bei Vast.ai |
+| `produktiv/benchmark-starten.sh` | kompletter Lauf auf einer Maschine im Betrieb: eigener Docker-Stack ohne Ports, Testsuite, Aufräumen; übrig bleibt nur der Log-Ordner ([produktiv/README.md](produktiv/README.md)) | auf dem [Server], wenn dort schon Dienste laufen |
 
 Ein Lauf als Kette:
 - **Google Cloud G4 (Hauptweg):** `pin.py` (einmal) → VM in der Cloud Shell anlegen (`gcloud compute instances create …`) → `lokal-starten.sh` → `bench run alle` → VM löschen
 - **RunPod:** `pin.py` (einmal) → `rp.py up` → `rp.py warten` → `rp.py check` → `bench run alle` → `rp.py down`
 - **Eigener Server:** `pin.py` (einmal) → `lokal-starten.sh` → `bench run alle` → `lokal-starten.sh … stopp`
+- **Eigener Server im Betrieb:** `pin.py` (einmal) → `produktiv/benchmark-starten.sh <profil>` (alles in einem, räumt selbst auf)
 - **Vast.ai:** `pin.py` (einmal) → Instanz mit vLLM-Image anlegen → `im-container-starten.sh` (startet auch den Watchdog) → `bench run alle` → Instanz löschen
 
 ## GPU-Server wählen

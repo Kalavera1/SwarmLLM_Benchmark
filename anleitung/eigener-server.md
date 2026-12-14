@@ -5,6 +5,8 @@ Die endgültige Messung auf der Zielhardware: 1× AMD EPYC 9745 und 2× RTX PRO 
 **Vorher erledigt:** [ANLEITUNG](../ANLEITUNG.md) Teil 1 (einschließlich vLLM-Key in 1.3) und Teil 2 (Profil pinnen).
 **Voraussetzung auf dem Server:** Linux mit NVIDIA-Treiber, Docker und NVIDIA Container Toolkit; Internet für den Download der Gewichte. Für GLM-5.3 Q3 und DeepSeek V4.1 Flash: **≥ 384 GB RAM, alle 12 Speicherkanäle bestückt**.
 
+**Laufen auf dem Server schon Dienste** (Chat, Agenten)? Dann statt der Schritte unten `produktiv/benchmark-starten.sh <profil>` nehmen. Es läuft komplett auf dem Server, in einem eigenen Docker-Stack ohne offene Ports, nur auf freien GPUs und mit RAM-Grenze. Am Ende räumt es alles ab, übrig bleibt nur der Log-Ordner. Anleitung: [produktiv/README.md](../produktiv/README.md).
+
 ## 1. Einmalig prüfen [Server]
 
 ```bash

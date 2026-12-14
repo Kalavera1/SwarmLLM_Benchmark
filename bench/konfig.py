@@ -23,7 +23,9 @@ PROFILE_ORDNER = REPO / "profiles"
 # Ergebnisordner: Standard results/ im Repo; der Wrapper für die Produktivmaschine
 # (produktiv/) lenkt ihn per BENCH_ERGEBNIS_ORDNER in seinen Log-Ordner.
 ERGEBNIS_ORDNER = Path(os.environ.get("BENCH_ERGEBNIS_ORDNER") or REPO / "results")
-POD_DATEI = REPO / "runpod" / ".aktueller-pod.json"
+# Pod-Datei von rp.py; der Produktiv-Wrapper blendet sie mit BENCH_POD_DATEI=/dev/null
+# aus, damit keine Cloud-Angaben in die Metadaten eines Laufs auf eigener Hardware geraten.
+POD_DATEI = Path(os.environ.get("BENCH_POD_DATEI") or REPO / "runpod" / ".aktueller-pod.json")
 ENV_DATEI = REPO / ".env"
 KONF_DATEI = REPO / "benchmark.conf"
 

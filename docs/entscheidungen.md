@@ -4,6 +4,46 @@ Kurz festgehalten: was entschieden wurde, warum, und wo es herkommt. Neue Eintr�
 
 ---
 
+## 2026-12-14 – Wrapper für Läufe auf der Produktivmaschine
+
+**Entscheidung:** Neuer Ordner `produktiv/` mit `benchmark-starten.sh`. Es macht einen kompletten Lauf auf einer Maschine, auf der schon Dienste laufen:
+- Vorprüfung
+- eigener Docker-Stack
+- Testsuite
+- Aufräumen bei jedem Ende (auch Fehler, Strg+C, TERM, abgerissene Verbindung, Zeitlimit)
+
+Übrig bleibt nur der Log-Ordner.
+
+**Wie, und warum so:**
+- **Docker direkt statt Compose:**
+  - kein Compose-Plugin nötig
+  - jeder Befehl steht nachvollziehbar im Log
+  - lässt sich ohne Docker mit einer Attrappe testen
+- **Label `swarmllm.lauf=<id>`** an allen Objekten. Aufgeräumt wird nur, was dieses Label trägt; `--aufraeumen` entfernt Reste nach `kill -9`.
+- **Keine Ports, kein `--ipc host`:** Die Testsuite läuft in einem zweiten Container im selben Docker-Netz, aus demselben Image (Python vorhanden, die Suite braucht nur die Standardbibliothek). Kein Python auf dem Host nötig.
+- **Key je Lauf (Regel 8),** an Docker nur per Umgebung (`-e VLLM_API_KEY` ohne Wert): nicht in der Prozessliste, nicht im Log, nicht auf der Platte.
+- **Schutz des Produktivbetriebs:**
+  - nur freie GPUs, per UUID zugewiesen
+  - harte RAM-Grenze ohne Swap (freier RAM minus Reserve)
+  - `oom-score-adj 1000`, damit bei Speichernot zuerst vLLM endet
+  - Sperre gegen parallele Läufe
+- **Auto-Stopp (Regel 5):** maximale Laufzeit, danach Abbruch und Aufräumen
+- **Kein `set -e`:** Jeder Schritt prüft sein Ergebnis und bricht mit klarer Meldung ab; das Aufräumen hängt am EXIT-Trap. Lange Befehle laufen im Hintergrund mit `wait`, damit Strg+C sofort greift.
+
+**Dafür in der Testsuite:**
+- `BENCH_POD_DATEI`, damit keine RunPod-Angaben in die Metadaten geraten
+- `BENCH_REPO_STAND`, weil im Container kein `git` ist
+- `BENCH_HARDWARE`, die tatsächlich genutzten Karten
+
+**Grenzen:**
+- Nach `kill -9` bleiben Container stehen, bis `--aufraeumen` läuft.
+- Images entfernt nur der Lauf, der sie geladen hat.
+- Keine `abaplint`-Prüfung im Container (kein `npx`).
+- Unter SELinux brauchen die Bind-Mounts `:z`; das ändert der Wrapper nicht selbst.
+- Noch nicht auf echter Hardware gelaufen. Der Selbsttest prüft Ablauf und Aufräumen gegen Attrappen.
+
+---
+
 ## 2026-12-14 – KV-Cache-Offloading mit Async-Scheduling an; Block `wiederkehr`
 
 **Entscheidung:**

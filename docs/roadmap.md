@@ -78,6 +78,10 @@ Kosten-Schätzungen für GPU-Phasen: Google Cloud G4 (`g4-standard-96`, Flex-Sta
 - `server/start-im-container.sh`: ein Startskript für alle GPU-Server (RunPod, Cloud-VM, Vast.ai, eigener Server) mit Host-Check (P2P, CPU, RAM-Bandbreite, Power-Limit); `server/lokal-starten.sh` für Rechner mit Docker.
 - `benchmark.conf` für alle eigenen Werte und `ANLEITUNG.md` für den Ablauf von einem beliebigen Steuerrechner aus; Starten und Abbauen des GPU-Servers je Anbieter in `anleitung/` (RunPod, Google Cloud, Vast.ai, eigener Server).
 - `server/im-container-starten.sh` für Anbieter mit SSH in den Container (Vast.ai) und `server/vast-watchdog.sh`: Die Vast-Instanz löscht sich nach Ablauf selbst (Regel 5).
+- `produktiv/benchmark-starten.sh` für eine Maschine im Betrieb:
+  - eigener Docker-Stack ohne Ports, nur freie GPUs, RAM-Grenze, maximale Laufzeit
+  - Testsuite im selben Stack, räumt bei jedem Ende auf
+  - Selbsttest gegen Docker- und GPU-Attrappen
 - Neue Modelle aufnehmen: `profiles/neu.py` legt ein Profil als Entwurf an und prüft vorab, ob das Modell auf 2 Karten passt. Die Modell-Wache (`profiles/wache.py`, täglich als GitHub Action) meldet Modelle aus `profiles/beobachten.txt` als Issue, sobald sie auf Hugging Face erscheinen.
 - `runpod/` für die REST-API v2: GPU-Typen anzeigen, Pod anlegen, prüfen, Status, löschen. Ohne Network Volume: Der Pod lädt die gepinnte Revision beim Start selbst.
 - Vor jedem Start Kostenschätzung und Bestätigung. Jeder Pod wird mit tatsächlichen Kosten in `results/kosten.csv` verbucht. Die Ausgabengrenze steht im RunPod-Konto (Kartenlimit).
