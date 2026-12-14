@@ -15,15 +15,17 @@ Kurz festgehalten: was entschieden wurde, warum, und wo es herkommt. Neue Eintr�
 
 **Warum:** Hinweis des Kollegen („vllm kv cache cpu offloading muss auf jeden Fall an, mit dem neuen async mode“). Für 4 Coding-Agenten mit wachsenden Verläufen plus Chat verdrängen sich lange Prefixe gegenseitig aus dem Grafikspeicher; aus dem RAM zurückladen ist schneller als neu einlesen. vLLMs Offloading-Connector kopiert asynchron per DMA und blockiert die Engine nicht mehr; er unterstützt inzwischen Async-Scheduling. Bisher war `KV_CPU_OFFLOAD_GB` zwar im Startskript vorgesehen, aber in keinem Profil gesetzt.
 
-**Grenzen:** Der Puffer ist fest reservierter Speicher und kommt zum übrigen RAM-Bedarf dazu. Ist er kleiner als der GPU-Cache, bringt er keine zusätzlichen Treffer. Hybrid-Modelle (Qwen3.8-Flash-Next, Qwen4, GLM-5.3) waren anfangs nicht für den Connector optimiert – deshalb messen statt annehmen. Ob die Metrik `cache_config_info` auch die Offloading-Werte nennt, zeigt der erste echte Lauf.
+**Grenzen:** Der Puffer ist fest reservierter Speicher und kommt zum übrigen RAM-Bedarf dazu. Ist er kleiner als der GPU-Cache, bringt er nach eigener Überlegung kaum zusätzliche Treffer (im Lauf prüfen). Hybrid-Modelle (Qwen3.8-Flash-Next, Qwen4, GLM-5.3) unterstützt der Connector noch nicht vollständig – deshalb messen statt annehmen. Ob die Metrik `cache_config_info` auch die Offloading-Werte nennt, zeigt der erste echte Lauf.
 
 **Quellen (abgerufen 14.12.2026):**
 - [vLLM-Blog: der neue KV-Offloading-Connector (asynchron, ab 0.11)](https://vllm.ai/blog/2026-01-08-kv-offloading-connector)
 - [vLLM: Engine-Argumente `--kv-offloading-size`, `--kv-offloading-backend`, `--async-scheduling`](https://docs.vllm.ai/en/stable/configuration/engine_args/)
-- [llm-d: vLLM natives CPU-Offloading per GPU-DMA](https://llm-d.ai/docs/dev/architecture/kv-management/kv-offloader)
+- [vLLM: KV Offloading Usage Guide](https://docs.vllm.ai/en/latest/features/kv_offloading_usage/)
+- [NVIDIA Dynamo: gepinnter Host-Speicher gilt insgesamt, nicht je Rank](https://docs.nvidia.com/dynamo/knowledge-base/modular-components/backends/v-llm/native-kv-offloading)
+- [Ray Serve: natives Offloading mit `kv_offloading_backend`/`kv_offloading_size`, Metriken](https://docs.ray.io/en/latest/serve/llm/user-guides/kv-cache-offloading.html)
 - [vLLM Issue #33702: „Offloading connector async scheduling support #27648“](https://github.com/vllm-project/vllm/issues/33702)
-- [eurokommerz: Größe, gepinnter Speicher, Hybrid-Modelle](https://eurokommerz.at/blog/kv-cache-offloading-cpu-memory-nvme/)
-- [vLLM PR #13299: Metrik `vllm:cache_config_info`](https://redirect.github.com/vllm-project/vllm/issues/13299)
+- [vLLM Issue #38260: Ziel u. a. „Support for HMA models out of the box“](https://github.com/vllm-project/vllm/issues/38260)
+- [vLLM PR #13299: Metrik `vllm:cache_config_info`](https://github.com/vllm-project/vllm/pull/13299)
 
 ---
 
